@@ -5,9 +5,26 @@
 ![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white) ![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white) ![CUDA](https://img.shields.io/badge/CUDA-76B900?logo=nvidia&logoColor=white)
 
 > [!IMPORTANT]
-> **新しい目標 : Apex-3 学習中**
+> **APEX-3（MoE · 21B / アクティブ 3.36B）— Pretrain・SFT・DPO・RLVR 完了**
 >
-> 総 **7.30B** / アクティブ **3.36B** MoE · 30層 · d_model 2,560 · GQA（20Q/4KV）+ QK-Norm · local:global 5:1 · ルーティング専門家 32 個 top-8 + 共有 1 個 · SuperBPE 204,800 · 目標 ~2T トークン → [ThinkingLab](ThinkingLab/ThinkingLab.ja.md)
+> 総 **20.99B** パラメータ(トークンあたりアクティブ **3.36B**、入力埋め込み込みで 3.88B)。( 30層 · d_model 2,560 · GQA（20Q/4KV）+ QK-Norm · sliding window(1,024) : global 5:1 · ルーティング専門家 64 個 top-4 + 共有 1 個 · SuperBPE 204,800 )
+>
+> - 🤗 **公開**: [huggingface.co/YOON1v/Apex-3](https://huggingface.co/YOON1v/Apex-3) — `transformers` 4.53 以上(`trust_remote_code=True`)· 中間チェックポイント [Apex-3-59B-stable](https://huggingface.co/YOON1v/Apex-3-59B-stable)
+> - 📏 **コンテキスト**: 8192 · 思考モードなし(no-think 専用)
+> - 🔥 **Pretrain**: 12,268 step · 70.0B トークン(GH200 最大 3 枚 DiLoCo · Muon · FP8)→ **SFT** 0.96B トークン → **DPO** 3,608 ペア → **RLVR**(コード GRPO)
+> - 📊 **詳細**: [BENCHMARK v4](BENCHMARK-v4.ja.md) · 次の目標と考えは [ThinkingLab](ThinkingLab/ThinkingLab.ja.md)
+>
+> | ベンチマーク | **Apex-3** | Apex-2 SFT |
+> |:---|---:|---:|
+> | HumanEval / HumanEval+ | 28.0 / 22.6 | **43.9 / 41.5** |
+> | MBPP / MBPP+ | 45.0 / 38.1 | **56.3 / 48.9** |
+> | GSM8K | **35.3** | 32.4 |
+> | MATH-500 | **25.6** | 21.0 |
+> | IFEval prompt strict | 16.6 | **44.7** |
+> | HellaSwag / ARC-c (acc_norm) | 58.9 / **42.4** | **62.2** / 38.4 |
+
+> <sub>Apex-3 は `/no_think` · greedy · 0-shot で自前測定しました(HumanEval・MBPP は EvalPlus の新規トークン 768、GSM8K・MATH-500 は lm-eval 2,048、IFEval は lm-eval 1,280、HellaSwag・ARC はチャットテンプレートなしの loglikelihood)。Apex-2 とは評価方式が異なるため、おおよその比較です → [BENCHMARK v4 §6](BENCHMARK-v4.ja.md#6-apex-2との比較)
+>
 
 > [!NOTE]
 > **このリポジトリは継続更新中です。**  
@@ -17,7 +34,7 @@
 > AI に「読みやすく整えて」と頼むこともできますが、そうすると自分が何を考え、どんな過程を経たかが消えてしまうことがあります。
 > AI で学ぶのは良いですが、文を何度も書き直し自分の知識を整理する方が大切です。
 
-> [!IMPORTANT]
+> [!NOTE]
 > **APEX-2（MoE · 3.87B / アクティブ 1.45B）— Pretrain・SFT 完了**
 >
 > 実測 **3,869.1M** パラメータ(トークンあたりアクティブ **1,453.2M**)。( 32層 · d_model 2048 · GQA（16Q/4KV）+ QK-Norm + RoPE + SwiGLU MoE（16 experts · top-4）+ RMSNorm )
@@ -138,6 +155,7 @@ val はコーパスファイル順の最後の 1% だったが、ko-wiki の末�
 | [GLOSSARY](GLOSSARY.ja.md) | Transformer、RoPE、DPO などの用語 |
 | [ARCHITECTURE](ARCHITECTURE.ja.md) | トランスフォーマーのウォークスルー · モデル設計 · トークナイザー · 学習 · 推論 |
 | [POST-TRAINING](POST-TRAINING.ja.md) | デプロイ後の人間フィードバックループ |
+| [BENCHMARK v4](BENCHMARK-v4.ja.md) | APEX-3(MoE 21B · アクティブ 3.36B)ベンチ・no-think 転換記録 |
 | [BENCHMARK v3](BENCHMARK-v3.ja.md) | APEX-2(MoE 3.87B · アクティブ 1.45B)ベンチ・DPO 廃止記録 |
 | [BENCHMARK v2](BENCHMARK-v2.ja.md) | APEX-1(1B)ベンチ・RLVR → DPO 転換記録 |
 | [BENCHMARK v1](BENCHMARK-v1.ja.md) | Base モデル(327M)ベンチ(学習過程 · Q&A 含む) |
@@ -243,9 +261,12 @@ val はコーパスファイル順の最後の 1% だったが、ko-wiki の末�
 | 100M ~ 300M | completion、FIM、基本 instruction |
 | 1B | 小さな coding assistant 実験 |
 | 3.9B MoE（APEX-2、アクティブ 1.45B） | 86.5B トークン事前学習・SFT・コード/数学/指示追従評価 |
+| 21B MoE（APEX-3、アクティブ 3.36B） | SuperBPE · 70B トークン事前学習・SFT → DPO → RLVR · no-think 専用 |
 | 7B+ | 将来、外部公開を検討する規模 |
 
 1B(APEX-1)に続き、**APEX-2(MoE 3.87B、アクティブ 1.45B)** まで外部事前学習重みなしで Pretrain・SFT を終えました。
+
+続く **APEX-3(MoE 21B、アクティブ 3.36B)** は、トークナイザー(SuperBPE)から新しく学習し、Pretrain・SFT・DPO・RLVR まで終えました。→ [BENCHMARK v4](BENCHMARK-v4.ja.md)
 
 2つの系列を並行しています。1B `Apex-1` 系列の最新は **`dpo_Apex-1_v1`**(pretrain+SFT+DPO 完了、標準ベンチ11種測定済み)、327M `base` 系列の最新は **`sft_base_v6`** です。APEX-2 は MoE 系列として別に記録します。→ [§5 ベンチマーク一覧](#5-ベンチマーク一覧) · バージョン別詳細記録 [BENCHMARK v3](BENCHMARK-v3.ja.md) · [BENCHMARK v2](BENCHMARK-v2.ja.md)
 
@@ -277,6 +298,7 @@ AI/
 ├── GLOSSARY.md               用語
 ├── ARCHITECTURE.md           モデル · 学習 · 推論
 ├── POST-TRAINING.md          フィードバック後続学習
+├── BENCHMARK-v4.md           APEX-3(MoE 21B) ベンチレポート
 ├── BENCHMARK-v3.md           APEX-2(MoE) ベンチレポート
 ├── BENCHMARK-v2.md           APEX-1(1B) ベンチレポート
 ├── BENCHMARK-v1.md           327M ベンチレポート
@@ -298,11 +320,35 @@ AI/
 
 ## 5. ベンチマーク一覧
 
-**学習 GPU**: H100, A100
+**学習 GPU**: H100, A100, GH200
 
 2つの系列が並行しています: **1B `Apex-1`**(英語専用)と **327M `base`**(韓/日/英 多言語)。セットも別物です。
 
-### 5.0 APEX-2（MoE 3.87B · アクティブ 1.45B）⭐ 最新
+### 5.0 APEX-3（MoE 21B · アクティブ 3.36B）⭐ 最新
+
+最終モデル(SFT → DPO → RLVR)を BF16 · `/no_think` · greedy で自前測定しました(常識 6 種はチャットテンプレートなしの loglikelihood)。標準ハーネス(EvalPlus · lm-eval)の値で、括弧は新規トークン 8,192 まで許可した自前 gen_eval の値です。
+
+| 分野 | ベンチマーク | **Apex-3** | 新規トークン上限 |
+|:--|:--|--:|--:|
+| コード | HumanEval | 28.0 | 768 |
+| コード | HumanEval+ | 22.6 (26.8) | 768 |
+| コード | MBPP | 45.0 | 768 |
+| コード | MBPP+ | 38.1 (43.4) | 768 |
+| コード | LiveCodeBench v5 (300問) | (7.0) | 8,192 |
+| 数学 | GSM8K (0-shot CoT) | **35.3** (35.6) | 2,048 |
+| 数学 | MATH-500 (0-shot) | **25.6** (28.4) | 2,048 |
+| 指示追従 | IFEval prompt strict | 16.6 | 1,280 |
+| 指示追従 | IFEval instruction strict | 29.1 | 1,280 |
+| 常識 | HellaSwag (acc_norm) | 58.9 | — |
+| 常識 | ARC-e (acc_norm) | 71.9 | — |
+| 常識 | ARC-c (acc_norm) | 42.4 | — |
+| 常識 | PIQA (acc_norm) | 74.5 | — |
+| 常識 | WinoGrande (acc) | 60.5 | — |
+| 常識 | LAMBADA (acc) | 55.0 | — |
+
+SFT モデルの思考モードは推論を終えられず 8K 上限までループすることが多かったため(GSM8K 44%、MATH-500 76%)、DPO・RLVR は no-think でのみ行い、思考モードなしで公開しました。MMLU は測定していません。詳細: [BENCHMARK-v4.ja.md](BENCHMARK-v4.ja.md)
+
+### 5.0.1 APEX-2（MoE 3.87B · アクティブ 1.45B）
 
 SFT モデルを vLLM の greedy・0-shot チャットで測定しました(モデルが書いたコードはサンドボックスで実行して採点)。base は事前学習直後のモデルです。
 
@@ -456,6 +502,6 @@ v6 ハイライト（v5 比）:
 
 **次に読む**
 
-[用語](GLOSSARY.ja.md) · [アーキテクチャ](ARCHITECTURE.ja.md) · [後続学習](POST-TRAINING.ja.md) · [ベンチマーク v1](BENCHMARK-v1.ja.md) · [ベンチマーク v2](BENCHMARK-v2.ja.md) · [ベンチマーク v3](BENCHMARK-v3.ja.md) · [思考実験室](ThinkingLab/ThinkingLab.ja.md)
+[用語](GLOSSARY.ja.md) · [アーキテクチャ](ARCHITECTURE.ja.md) · [後続学習](POST-TRAINING.ja.md) · [ベンチマーク v1](BENCHMARK-v1.ja.md) · [ベンチマーク v2](BENCHMARK-v2.ja.md) · [ベンチマーク v3](BENCHMARK-v3.ja.md) · [ベンチマーク v4](BENCHMARK-v4.ja.md) · [思考実験室](ThinkingLab/ThinkingLab.ja.md)
 
 </div>

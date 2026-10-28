@@ -5,9 +5,26 @@
 ![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white) ![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white) ![CUDA](https://img.shields.io/badge/CUDA-76B900?logo=nvidia&logoColor=white)
 
 > [!IMPORTANT]
-> **New goal : Apex-3 in training**
+> **APEX-3 (MoE · 21B / 3.36B active) — Pretrain · SFT · DPO · RLVR done**
 >
-> **7.30B** total / **3.36B** active MoE · 30 layers · d_model 2,560 · GQA (20Q/4KV) + QK-Norm · local:global 5:1 · 32 routed experts top-8 + 1 shared · SuperBPE 204,800 · target ~2T tokens → [ThinkingLab](ThinkingLab/ThinkingLab.en.md)
+> **20.99B** total parameters (**3.36B** active per token, 3.88B with the input embedding). ( 30 layers · d_model 2,560 · GQA (20Q/4KV) + QK-Norm · sliding window (1,024) : global 5:1 · 64 routed experts top-4 + 1 shared · SuperBPE 204,800 )
+>
+> - 🤗 **Released**: [huggingface.co/YOON1v/Apex-3](https://huggingface.co/YOON1v/Apex-3) — `transformers` 4.53 or later (`trust_remote_code=True`) · intermediate checkpoint [Apex-3-59B-stable](https://huggingface.co/YOON1v/Apex-3-59B-stable)
+> - 📏 **Context**: 8192 · no thinking mode (no-think only)
+> - 🔥 **Pretrain**: 12,268 steps · 70.0B tokens (up to 3 GH200, DiLoCo · Muon · FP8) → **SFT** 0.96B tokens → **DPO** 3,608 pairs → **RLVR** (code GRPO)
+> - 📊 **Details**: [BENCHMARK v4](BENCHMARK-v4.en.md) · next goals and thoughts in [ThinkingLab](ThinkingLab/ThinkingLab.en.md)
+>
+> | Benchmark | **Apex-3** | Apex-2 SFT |
+> |:---|---:|---:|
+> | HumanEval / HumanEval+ | 28.0 / 22.6 | **43.9 / 41.5** |
+> | MBPP / MBPP+ | 45.0 / 38.1 | **56.3 / 48.9** |
+> | GSM8K | **35.3** | 32.4 |
+> | MATH-500 | **25.6** | 21.0 |
+> | IFEval prompt strict | 16.6 | **44.7** |
+> | HellaSwag / ARC-c (acc_norm) | 58.9 / **42.4** | **62.2** / 38.4 |
+
+> <sub>Apex-3 was measured by us with `/no_think` · greedy · 0-shot (HumanEval·MBPP: EvalPlus 768 new tokens, GSM8K·MATH-500: lm-eval 2,048, IFEval: lm-eval 1,280, HellaSwag·ARC: log-likelihood without a chat template). The evaluation setups differ from Apex-2, so this is a rough comparison → [BENCHMARK v4 §6](BENCHMARK-v4.en.md#6-comparison-with-apex-2)
+>
 
 > [!NOTE]
 > **This repo is actively updated.**  
@@ -17,7 +34,7 @@
 > You could ask an AI to "make this more readable," but then the record of how I thought and what process I went through can disappear.
 > Learning with AI is fine, but rewriting sentences myself to organize my knowledge matters more.
 
-> [!IMPORTANT]
+> [!NOTE]
 > **APEX-2 (MoE · 3.87B / 1.45B active) — Pretrain · SFT done**
 >
 > ~**3,869.1M** measured parameters (**1,453.2M** active per token). ( 32 layers · d_model 2048 · GQA (16Q/4KV) + QK-Norm + RoPE + SwiGLU MoE (16 experts · top-4) + RMSNorm )
@@ -138,6 +155,7 @@ The common thread across all three: none of it was the model being dumb — the 
 | [GLOSSARY](GLOSSARY.en.md) | Terms like Transformer, RoPE, DPO |
 | [ARCHITECTURE](ARCHITECTURE.en.md) | Transformer walkthrough · model design · tokenizer · train · infer |
 | [POST-TRAINING](POST-TRAINING.en.md) | Post-deploy human feedback loop |
+| [BENCHMARK v4](BENCHMARK-v4.en.md) | APEX-3 (MoE 21B · 3.36B active) benchmark · switch to no-think log |
 | [BENCHMARK v3](BENCHMARK-v3.en.md) | APEX-2 (MoE 3.87B · 1.45B active) benchmark · why DPO was dropped |
 | [BENCHMARK v2](BENCHMARK-v2.en.md) | APEX-1 (1B) benchmark · RLVR → DPO decision log |
 | [BENCHMARK v1](BENCHMARK-v1.en.md) | Base model (327M) benchmark (training process · Q&A) |
@@ -242,9 +260,12 @@ So the rule is:
 | 100M ~ 300M | completion, FIM, basic instruction |
 | 1B | small coding assistant experiments |
 | 3.9B MoE (APEX-2, 1.45B active) | 86.5B-token pretraining · SFT · code/math/instruction-following evaluation |
+| 21B MoE (APEX-3, 3.36B active) | SuperBPE · 70B-token pretraining · SFT → DPO → RLVR · no-think only |
 | 7B+ | future scale for considering external exposure |
 
 After 1B (APEX-1), **APEX-2 (MoE 3.87B, 1.45B active)** has finished Pretrain·SFT, again without external pretrained weights.
+
+Then **APEX-3 (MoE 21B, 3.36B active)** was trained from the tokenizer (SuperBPE) up, and finished Pretrain·SFT·DPO·RLVR. → [BENCHMARK v4](BENCHMARK-v4.en.md)
 
 Two lines run in parallel: the 1B `Apex-1` line's latest is **`dpo_Apex-1_v1`** (pretrain+SFT+DPO done, all 11 standard benchmarks measured), the 327M `base` line's latest is **`sft_base_v6`**. APEX-2 is recorded separately as the MoE line. → [§5 Benchmark snapshot](#5-benchmark-snapshot) · per-version write-ups [BENCHMARK v3](BENCHMARK-v3.en.md) · [BENCHMARK v2](BENCHMARK-v2.en.md)
 
@@ -276,6 +297,7 @@ AI/
 ├── GLOSSARY.md               terms
 ├── ARCHITECTURE.md           model · train · infer
 ├── POST-TRAINING.md          feedback post-training
+├── BENCHMARK-v4.md           APEX-3 (MoE 21B) bench report
 ├── BENCHMARK-v3.md           APEX-2 (MoE) bench report
 ├── BENCHMARK-v2.md           APEX-1 (1B) bench report
 ├── BENCHMARK-v1.md           327M bench report
@@ -297,11 +319,35 @@ AI/
 
 ## 5. Benchmark snapshot
 
-**Training GPU**: H100, A100
+**Training GPU**: H100, A100, GH200
 
 Two lines run in parallel: **1B `Apex-1`** (English-only) and **327M `base`** (KO/JA/EN multilingual). The prompt sets differ too.
 
-### 5.0 APEX-2 (MoE 3.87B · 1.45B active) ⭐ latest
+### 5.0 APEX-3 (MoE 21B · 3.36B active) ⭐ latest
+
+The final model (SFT → DPO → RLVR) was measured directly in BF16 · `/no_think` · greedy (the six commonsense tasks are log-likelihood without a chat template). Values are from standard harnesses (EvalPlus · lm-eval); values in parentheses are from our own gen_eval allowing up to 8,192 new tokens.
+
+| Area | Benchmark | **Apex-3** | New-token limit |
+|:--|:--|--:|--:|
+| Code | HumanEval | 28.0 | 768 |
+| Code | HumanEval+ | 22.6 (26.8) | 768 |
+| Code | MBPP | 45.0 | 768 |
+| Code | MBPP+ | 38.1 (43.4) | 768 |
+| Code | LiveCodeBench v5 (300 problems) | (7.0) | 8,192 |
+| Math | GSM8K (0-shot CoT) | **35.3** (35.6) | 2,048 |
+| Math | MATH-500 (0-shot) | **25.6** (28.4) | 2,048 |
+| Instruction following | IFEval prompt strict | 16.6 | 1,280 |
+| Instruction following | IFEval instruction strict | 29.1 | 1,280 |
+| Commonsense | HellaSwag (acc_norm) | 58.9 | — |
+| Commonsense | ARC-e (acc_norm) | 71.9 | — |
+| Commonsense | ARC-c (acc_norm) | 42.4 | — |
+| Commonsense | PIQA (acc_norm) | 74.5 | — |
+| Commonsense | WinoGrande (acc) | 60.5 | — |
+| Commonsense | LAMBADA (acc) | 55.0 | — |
+
+The SFT model's thinking mode often failed to finish reasoning and ran up to the 8K limit (GSM8K 44%, MATH-500 76%), so DPO·RLVR were run in no-think only, and it was released without a thinking mode. MMLU was not measured. Details: [BENCHMARK-v4.en.md](BENCHMARK-v4.en.md)
+
+### 5.0.1 APEX-2 (MoE 3.87B · 1.45B active)
 
 The SFT model was measured with vLLM greedy 0-shot chat (model-written code is executed in a sandbox). base is the model right after pretraining.
 
@@ -455,6 +501,6 @@ Still early-stage. Later versions keep the same prompt set for comparison.
 
 **Next**
 
-[Glossary](GLOSSARY.en.md) · [Architecture](ARCHITECTURE.en.md) · [Post-training](POST-TRAINING.en.md) · [Benchmark v1](BENCHMARK-v1.en.md) · [Benchmark v2](BENCHMARK-v2.en.md) · [Benchmark v3](BENCHMARK-v3.en.md) · [ThinkingLab](ThinkingLab/ThinkingLab.en.md)
+[Glossary](GLOSSARY.en.md) · [Architecture](ARCHITECTURE.en.md) · [Post-training](POST-TRAINING.en.md) · [Benchmark v1](BENCHMARK-v1.en.md) · [Benchmark v2](BENCHMARK-v2.en.md) · [Benchmark v3](BENCHMARK-v3.en.md) · [Benchmark v4](BENCHMARK-v4.en.md) · [ThinkingLab](ThinkingLab/ThinkingLab.en.md)
 
 </div>

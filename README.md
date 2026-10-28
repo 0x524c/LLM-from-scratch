@@ -5,9 +5,26 @@
 ![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white) ![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white) ![CUDA](https://img.shields.io/badge/CUDA-76B900?logo=nvidia&logoColor=white)
 
 > [!IMPORTANT]
-> **새로운 목표 : Apex-3 학습 중**
+> **APEX-3 (MoE · 21B / 활성 3.36B) — Pretrain · SFT · DPO · RLVR 완료**
 >
-> 총 **7.30B** / 활성 **3.36B** MoE · 30층 · d_model 2,560 · GQA(20Q/4KV) + QK-Norm · local:global 5:1 · 라우팅 전문가 32개 top-8 + 공유 1개 · SuperBPE 204,800 · 목표 ~2T 토큰 → [ThinkingLab](ThinkingLab/ThinkingLab.md)
+> 총 **20.99B** 파라미터 (토큰당 활성 **3.36B**, 입력 임베딩 포함 3.88B). ( 30층 · d_model 2,560 · GQA(20Q/4KV) + QK-Norm · sliding window(1,024) : global 5:1 · 라우팅 전문가 64개 top-4 + 공유 1개 · SuperBPE 204,800 )
+>
+> - 🤗 **공개**: [huggingface.co/YOON1v/Apex-3](https://huggingface.co/YOON1v/Apex-3) — `transformers` 4.53 이상 (`trust_remote_code=True`) · 중간 체크포인트 [Apex-3-59B-stable](https://huggingface.co/YOON1v/Apex-3-59B-stable)
+> - 📏 **컨텍스트**: 8192 · 생각 모드 없음 (no-think 전용)
+> - 🔥 **Pretrain**: 12,268 step · 70.0B 토큰 (GH200 최대 3장 DiLoCo · Muon · FP8) → **SFT** 0.96B 토큰 → **DPO** 3,608쌍 → **RLVR** (코드 GRPO)
+> - 📊 **상세**: [BENCHMARK v4](BENCHMARK-v4.md) · 다음 목표와 생각들은 [ThinkingLab](ThinkingLab/ThinkingLab.md)
+>
+> | 벤치마크 | **Apex-3** | Apex-2 SFT |
+> |:---|---:|---:|
+> | HumanEval / HumanEval+ | 28.0 / 22.6 | **43.9 / 41.5** |
+> | MBPP / MBPP+ | 45.0 / 38.1 | **56.3 / 48.9** |
+> | GSM8K | **35.3** | 32.4 |
+> | MATH-500 | **25.6** | 21.0 |
+> | IFEval prompt strict | 16.6 | **44.7** |
+> | HellaSwag / ARC-c (acc_norm) | 58.9 / **42.4** | **62.2** / 38.4 |
+
+> <sub>Apex-3는 `/no_think` · greedy · 0-shot으로 직접 측정했습니다 (HumanEval·MBPP는 EvalPlus 새 토큰 768, GSM8K·MATH-500은 lm-eval 2,048, IFEval은 lm-eval 1,280, HellaSwag·ARC는 채팅 템플릿 없는 loglikelihood). Apex-2와 평가 방식이 달라 대략적인 비교입니다 → [BENCHMARK v4 §6](BENCHMARK-v4.md#6-apex-2와-비교)
+>
 
 > [!NOTE]
 > **이 저장소는 계속 다듬는 중입니다.**  
@@ -17,7 +34,7 @@
 > AI를 사용하여 "가독성이 좋게 다듬어줘" 라는 말을 할 수 있지만, 나중에 제가 어떤 생각을 했고 어떤 과정을 거쳤는지 없어질 수 있기때문입니다.
 > 물론 AI를 통해 배우는것은 좋지만 문장을 몇 번씩 다듬으면서 나의 지식을 정리하는게 더 중요합니다.
 
-> [!IMPORTANT]
+> [!NOTE]
 > **APEX-2 (MoE · 3.87B / 활성 1.45B) — Pretrain · SFT 완료**
 >
 > 실측 **3,869.1M** 파라미터 (토큰당 활성 **1,453.2M**). ( 32층 · d_model 2048 · GQA(16Q/4KV) + QK-Norm + RoPE + SwiGLU MoE(16 experts · top-4) + RMSNorm )
@@ -139,6 +156,7 @@ val이 코퍼스 파일 순서의 마지막 1%였는데, ko위키 꼬리 단일 
 | [GLOSSARY](GLOSSARY.md) | Transformer, RoPE, DPO 같은 용어 |
 | [ARCHITECTURE](ARCHITECTURE.md) | 트랜스포머 워크스루 · 모델 설계 · 토크나이저 · 학습 · 추론 |
 | [POST-TRAINING](POST-TRAINING.md) | 배포 후 인간 피드백 루프 |
+| [BENCHMARK v4](BENCHMARK-v4.md) | APEX-3(MoE 21B · 활성 3.36B) 벤치마크 · no-think 전환 기록 |
 | [BENCHMARK v3](BENCHMARK-v3.md) | APEX-2(MoE 3.87B · 활성 1.45B) 벤치마크 · DPO 폐기 기록 |
 | [BENCHMARK v2](BENCHMARK-v2.md) | APEX-1(1B) 벤치마크 · RLVR → DPO 전환 기록 |
 | [BENCHMARK v1](BENCHMARK-v1.md) | Base 모델(327M) 벤치마크 (학습 과정 · Q&A 포함) |
@@ -242,9 +260,12 @@ val이 코퍼스 파일 순서의 마지막 1%였는데, ko위키 꼬리 단일 
 | 100M ~ 300M | completion, FIM, 기본 instruction |
 | 1B | 작은 coding assistant 실험 |
 | 3.9B MoE (APEX-2, 활성 1.45B) | 86.5B 토큰 사전학습 · SFT · 코드/수학/지시 수행 평가 |
+| 21B MoE (APEX-3, 활성 3.36B) | SuperBPE · 70B 토큰 사전학습 · SFT → DPO → RLVR · no-think 전용 |
 | 7B+ | 이후 외부 노출을 검토할 규모 |
 
 1B(APEX-1)에 이어 **APEX-2(MoE 3.87B, 활성 1.45B)**까지 외부 사전학습 가중치 없이 Pretrain·SFT를 마쳤습니다.
+
+그다음 **APEX-3(MoE 21B, 활성 3.36B)**는 토크나이저(SuperBPE)부터 새로 학습해 Pretrain·SFT·DPO·RLVR까지 마쳤습니다. → [BENCHMARK v4](BENCHMARK-v4.md)
 
 두 라인을 병행 중입니다: 1B `Apex-1` 라인 최신은 **`dpo_Apex-1_v1`** (pretrain+SFT+DPO 완료, 표준 벤치 11종 측정 완료), 327M `base` 라인 최신은 **`sft_base_v6`** 입니다. APEX-2는 MoE 라인으로 따로 기록합니다. → [§5 벤치마크 한눈에](#5-벤치마크-한눈에) · 버전별 상세 기록 [BENCHMARK v3](BENCHMARK-v3.md) · [BENCHMARK v2](BENCHMARK-v2.md)
 
@@ -276,6 +297,7 @@ AI/
 ├── GLOSSARY.md               용어
 ├── ARCHITECTURE.md           모델 · 학습 · 추론
 ├── POST-TRAINING.md          피드백 후속학습
+├── BENCHMARK-v4.md           APEX-3(MoE 21B) 벤치 리포트
 ├── BENCHMARK-v3.md           APEX-2(MoE) 벤치 리포트
 ├── BENCHMARK-v2.md           APEX-1(1B) 벤치 리포트
 ├── BENCHMARK-v1.md           327M 벤치 리포트
@@ -297,11 +319,35 @@ AI/
 
 ## 5. 벤치마크 한눈에
 
-**학습 GPU**: H100, A100
+**학습 GPU**: H100, A100, GH200
 
 두 라인이 병행됩니다: **1B `Apex-1`**(영어 전용) 와 **327M `base`** (한/일/영 다국어). 세트도 서로 다릅니다.
 
-### 5.0 APEX-2 (MoE 3.87B · 활성 1.45B) ⭐ 최신
+### 5.0 APEX-3 (MoE 21B · 활성 3.36B) ⭐ 최신
+
+최종 모델(SFT → DPO → RLVR)을 BF16 · `/no_think` · greedy로 직접 측정했습니다 (상식 6종은 채팅 템플릿 없는 loglikelihood). 표준 하네스(EvalPlus · lm-eval) 값이고, 괄호는 새 토큰 8,192까지 허용한 자체 gen_eval 값입니다.
+
+| 분야 | 벤치마크 | **Apex-3** | 새 토큰 한도 |
+|:--|:--|--:|--:|
+| 코드 | HumanEval | 28.0 | 768 |
+| 코드 | HumanEval+ | 22.6 (26.8) | 768 |
+| 코드 | MBPP | 45.0 | 768 |
+| 코드 | MBPP+ | 38.1 (43.4) | 768 |
+| 코드 | LiveCodeBench v5 (300문제) | (7.0) | 8,192 |
+| 수학 | GSM8K (0-shot CoT) | **35.3** (35.6) | 2,048 |
+| 수학 | MATH-500 (0-shot) | **25.6** (28.4) | 2,048 |
+| 지시 수행 | IFEval prompt strict | 16.6 | 1,280 |
+| 지시 수행 | IFEval instruction strict | 29.1 | 1,280 |
+| 상식 | HellaSwag (acc_norm) | 58.9 | — |
+| 상식 | ARC-e (acc_norm) | 71.9 | — |
+| 상식 | ARC-c (acc_norm) | 42.4 | — |
+| 상식 | PIQA (acc_norm) | 74.5 | — |
+| 상식 | WinoGrande (acc) | 60.5 | — |
+| 상식 | LAMBADA (acc) | 55.0 | — |
+
+SFT 모델의 생각 모드는 추론을 끝내지 못하고 8K 한도까지 도는 경우가 많아(GSM8K 44%, MATH-500 76%) DPO·RLVR은 no-think로만 했고, 생각 모드 없이 공개했습니다. MMLU는 측정하지 않았습니다. 상세: [BENCHMARK-v4.md](BENCHMARK-v4.md)
+
+### 5.0.1 APEX-2 (MoE 3.87B · 활성 1.45B)
 
 SFT 모델을 vLLM greedy · 0-shot 채팅으로 측정했습니다 (모델이 쓴 코드는 샌드박스에서 실행해 채점). base는 사전학습 직후 모델입니다.
 
@@ -455,6 +501,6 @@ v6 하이라이트 (v5 대비):
 
 **이어서 읽기**
 
-[용어](GLOSSARY.md) · [아키텍처](ARCHITECTURE.md) · [후속학습](POST-TRAINING.md) · [벤치마크 v1](BENCHMARK-v1.md) · [벤치마크 v2](BENCHMARK-v2.md) · [벤치마크 v3](BENCHMARK-v3.md) · [생각 실험실](ThinkingLab/ThinkingLab.md)
+[용어](GLOSSARY.md) · [아키텍처](ARCHITECTURE.md) · [후속학습](POST-TRAINING.md) · [벤치마크 v1](BENCHMARK-v1.md) · [벤치마크 v2](BENCHMARK-v2.md) · [벤치마크 v3](BENCHMARK-v3.md) · [벤치마크 v4](BENCHMARK-v4.md) · [생각 실험실](ThinkingLab/ThinkingLab.md)
 
 </div>
